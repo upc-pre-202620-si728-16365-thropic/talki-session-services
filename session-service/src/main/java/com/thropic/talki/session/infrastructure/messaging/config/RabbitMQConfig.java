@@ -12,8 +12,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Configuración de mensajería de session-service como consumidor del evento
- * {@code user.registered} sobre el exchange topic {@code talki.events}.
+ * Configuración de mensajería de session-service como consumidor de los eventos
+ * {@code user.registered} y {@code scoring.completed} sobre el exchange topic
+ * {@code talki.events}.
  * Declara la cola {@code session.user-registered} con su Dead Letter Exchange,
  * coherente con la configuración de los demás consumidores (filler, scoring).
  *
@@ -29,6 +30,10 @@ public class RabbitMQConfig {
     public static final String DLX         = "talki.dlx";
     public static final String QUEUE       = "session.user-registered";
     public static final String ROUTING_KEY = "user.registered";
+
+    /** Cierre de la sesión cuando scoring-service publica el puntaje (hallazgo VAL-01). */
+    public static final String SCORING_COMPLETED_QUEUE       = "session.scoring-completed";
+    public static final String SCORING_COMPLETED_ROUTING_KEY = "scoring.completed";
 
     @Bean
     public TopicExchange talkiEventsExchange() {
@@ -50,6 +55,18 @@ public class RabbitMQConfig {
     @Bean
     public Binding userRegisteredBinding(Queue userRegisteredQueue, TopicExchange talkiEventsExchange) {
         return BindingBuilder.bind(userRegisteredQueue).to(talkiEventsExchange).with(ROUTING_KEY);
+    }
+
+    @Bean
+    public Queue scoringCompletedQueue() {
+        return QueueBuilder.durable(SCORING_COMPLETED_QUEUE)
+                .withArgument("x-dead-letter-exchange", DLX)
+                .build();
+    }
+
+    @Bean
+    public Binding scoringCompletedBinding(Queue scoringCompletedQueue, TopicExchange talkiEventsExchange) {
+        return BindingBuilder.bind(scoringCompletedQueue).to(talkiEventsExchange).with(SCORING_COMPLETED_ROUTING_KEY);
     }
 
     @Bean
